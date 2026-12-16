@@ -5259,19 +5259,21 @@ function crowdStart() {
    A sea of voices instead of a hiss. Each voice is a buzzing tone (a man's or a woman's pitch) shaped into a vowel by two
    resonances, wobbling a little and a little out of tune with the rest, starting at its own moment. With breath noise,
    whistles and claps, through a long arena echo. Built fresh for each reaction, so nothing plays when the sound is off. */
-let CVOX = null;
+let CVOX = null; const VXRAW = {};
 function voxBus(a0) {
   const a = a0 || AC(); if (!a || (calmFF && !a0)) return null;
   if (!a0 && CVOX && CVOX.a === a) return CVOX;
   try {
-    const len = Math.floor(a.sampleRate * 2.4), ir = a.createBuffer(2, len, a.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) { const t = i / a.sampleRate; d[i] = (Math.random() * 2 - 1) * Math.exp(-t * 2.3) * Math.min(1, t / .015); } }
+    const len = Math.floor(a.sampleRate * 2.4), ir = a.createBuffer(2, len, a.sampleRate), K = VXRAW[a.sampleRate] || (VXRAW[a.sampleRate] = {});
+    if (!K.ir) { K.ir = [0, 1].map(() => { const d = new Float32Array(len); for (let i = 0; i < len; i++) { const t = i / a.sampleRate; d[i] = (Math.random() * 2 - 1) * Math.exp(-t * 2.3) * Math.min(1, t / .015); } return d; }); }
+    for (let c = 0; c < 2; c++) ir.getChannelData(c).set(K.ir[c]);
     const inp = a.createGain(), hp = a.createBiquadFilter(), lp = a.createBiquadFilter(), cv = a.createConvolver(), dry = a.createGain(), wet = a.createGain(), out = a.createGain();
     hp.type = 'highpass'; hp.frequency.value = 85; lp.type = 'lowpass'; lp.frequency.value = 5000; cv.buffer = ir;
     dry.gain.value = .5; wet.gain.value = .42; out.gain.value = .85;
     let tail = out; try { const cp = a.createDynamicsCompressor(); cp.threshold.value = -16; cp.ratio.value = 4; out.connect(cp); tail = cp; } catch (e) {}
     inp.connect(hp); hp.connect(lp); lp.connect(dry); lp.connect(cv); cv.connect(wet); dry.connect(out); wet.connect(out); tail.connect(outBus(a));
-    const nb = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const nb = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), nd = nb.getChannelData(0);
+    if (!K.nz) { K.nz = new Float32Array(nd.length); for (let i = 0; i < K.nz.length; i++) K.nz[i] = Math.random() * 2 - 1; } nd.set(K.nz);
     const V0 = { a, inp, nb, last: -9 }; if (a0) return V0; CVOX = V0;
   } catch (e) { if (a0) return null; CVOX = null; }
   return CVOX;
@@ -13061,7 +13063,7 @@ function syncHud() {
 /* ---------- Vector maths ---------- */
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const vlen = a => Math.hypot(a[0], a[1], a[2]);
+const vlen = a => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
 const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const neg = a => [-a[0], -a[1], -a[2]];
 function norm(a) { const l = vlen(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
@@ -13499,17 +13501,18 @@ void main(){
   if (uTexOn.x > 0.5) { t = texture2D(uTex, vT); if (t.a < uTexOn.y) discard; t.rgb = pow(t.rgb, vec3(2.2)); }
   vec3 base = uCol * t.rgb;
   vec3 V = normalize(uEye - vW);
+  float dE = length(uEye - vW);
   vec3 c;
   if (uMat.w > 0.5) { c = base; }
   else {
     vec3 N = normalize(vN);
 #ifdef HAS_DERIV
     /* muscle relief from the height map: the surface normal is tilted by how fast the height changes across the pixel */
-    if (uMat2.w > 0.0) {
+    if (uMat2.w > 0.0 && dE < 12.0) {
       float o = uBumpP.w;
       vec2 bt = vT * uBumpP.xy;
       float hb = 0.25 * (texture2D(uBump, bt + vec2(o, o)).r + texture2D(uBump, bt + vec2(-o, o)).r + texture2D(uBump, bt + vec2(o, -o)).r + texture2D(uBump, bt + vec2(-o, -o)).r);
-      float h = hb * uMat2.w;
+      float h = hb * uMat2.w * (1.0 - smoothstep(8.0, 12.0, dE));
       vec3 dpx = dFdx(vW), dpy = dFdy(vW);
       float dhx = dFdx(h), dhy = dFdy(h);
       vec3 r1 = cross(dpy, N), r2 = cross(N, dpx);
@@ -13520,7 +13523,7 @@ void main(){
     }
 #endif
     /* surface detail: blotchy tone and fine bumps on skin, a weave on cloth and canvas, grain in leather, so nothing looks like smooth plastic */
-    float det = uMat2.z, rough = 1.0; vec4 nz = vec4(0.5);
+    float det = uMat2.z * (1.0 - smoothstep(9.0, 14.0, dE)), rough = 1.0; vec4 nz = vec4(0.5);
     if (det > 0.01) {
       nz = nz3(vW * 4.6875, normalize(vN)); float n1 = nz.r, n2 = nz.g, n3 = nz.b, n4 = 0.6 * nz.b + 0.4 * (1.0 - nz.g);
       base *= 1.0 + det * (0.12 * (n1 - 0.5) + 0.06 * (n2 - 0.5));
@@ -13538,27 +13541,35 @@ void main(){
     float db = max(dot(N, uB), 0.0), df = max(dot(N, uF), 0.0);
     vec3 diff = amb + uKc * dk * (0.45 * (0.35 + 0.65 * uSpot.z) + 0.6 * pool) + (uBc * db + uFc * df) * (0.45 + 0.55 * uSpot.z);
     /* tighter, brighter highlights on glossier things (leather, vinyl, sweat), so they catch the light and glow */
-    float sk = pow(max(dot(N, normalize(uK + V)), 0.0), uMat.y) * step(0.0001, ndl) * sh * (0.55 + uMat.y / 70.0) * rough;
-    float sb = pow(max(dot(N, normalize(uB + V)), 0.0), uMat.y) * step(0.0001, db);
-    float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
     diff *= mix(1.0, ao, 0.6);
-    c = base * diff + (uKc * sk * (0.4 + 0.7 * pool) + uBc * sb) * uMat.x * (1.0 + fres) + uBc * fres * uMat.z * 0.6;
-    c += base * uKc * uMat2.y * vec3(1.0, 0.3, 0.18) * max(0.0, 1.0 - abs(ndl) * 2.4) * (0.4 + 0.6 * sh) * 0.55;
-    if (uMat2.y > 0.01) {
-      c += uKc * pow(max(dot(N, normalize(uK + V)), 0.0), 7.0) * 0.045 * sh * step(0.0001, ndl);
-      c += base * vec3(0.06, 0.012, 0.008) * (1.0 - max(ndl, 0.0)) * uMat2.y;
-      /* sweat: patchy wet skin gives tight, bright highlights under the lights and a cool sheen along the edges */
-      if (uWet > 0.001) {
-        float wm = uWet * (0.5 + 0.5 * smoothstep(0.3, 0.75, nz.r));
-        c *= 1.0 - 0.07 * uWet;
-        c += uKc * pow(max(dot(N, normalize(uK + V)), 0.0), 110.0) * 1.5 * wm * sh * step(0.0001, ndl);
-        c += uBc * pow(max(dot(N, normalize(uB + V)), 0.0), 80.0) * 0.7 * wm * step(0.0001, db);
-        c += uBc * fres * 0.2 * wm;
+    c = base * diff;
+    if (dE < 20.0) {
+      /* highlights: full strength up to 16 m, gone by 20 m (the far crowd and stands skip this maths) */
+      float spw = 1.0 - smoothstep(16.0, 20.0, dE);
+      float sk = pow(max(dot(N, normalize(uK + V)), 0.0), uMat.y) * step(0.0001, ndl) * sh * (0.55 + uMat.y / 70.0) * rough;
+      float sb = pow(max(dot(N, normalize(uB + V)), 0.0), uMat.y) * step(0.0001, db);
+      float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+      c += ((uKc * sk * (0.4 + 0.7 * pool) + uBc * sb) * uMat.x * (1.0 + fres) + uBc * fres * uMat.z * 0.6) * spw;
+      c += base * uKc * uMat2.y * vec3(1.0, 0.3, 0.18) * max(0.0, 1.0 - abs(ndl) * 2.4) * (0.4 + 0.6 * sh) * 0.55;
+      if (uMat2.y > 0.01) {
+        c += uKc * pow(max(dot(N, normalize(uK + V)), 0.0), 7.0) * 0.045 * sh * step(0.0001, ndl) * spw;
+        c += base * vec3(0.06, 0.012, 0.008) * (1.0 - max(ndl, 0.0)) * uMat2.y;
+        /* sweat: patchy wet skin gives tight, bright highlights under the lights and a cool sheen along the edges */
+        if (uWet > 0.001) {
+          float wm = uWet * (0.5 + 0.5 * smoothstep(0.3, 0.75, nz.r)) * spw;
+          c *= 1.0 - 0.07 * uWet;
+          c += uKc * pow(max(dot(N, normalize(uK + V)), 0.0), 110.0) * 1.5 * wm * sh * step(0.0001, ndl);
+          c += uBc * pow(max(dot(N, normalize(uB + V)), 0.0), 80.0) * 0.7 * wm * step(0.0001, db);
+          c += uBc * fres * 0.2 * wm;
+        }
       }
+    } else {
+      c += base * uKc * uMat2.y * vec3(1.0, 0.3, 0.18) * max(0.0, 1.0 - abs(ndl) * 2.4) * (0.4 + 0.6 * sh) * 0.55;
+      if (uMat2.y > 0.01) c += base * vec3(0.06, 0.012, 0.008) * (1.0 - max(ndl, 0.0)) * uMat2.y;
     }
   }
   c += uEmi;
-  c = mix(c, uFog, smoothstep(uFogR.x, uFogR.y, length(vW - uEye)));
+  c = mix(c, uFog, smoothstep(uFogR.x, uFogR.y, dE));
   c = pow(aces(c), vec3(1.0 / 2.2));
   gl_FragColor = vec4(c, uTexOn.z * t.a);
 }`;
@@ -13712,11 +13723,12 @@ let qlKey = '', qlObj = null;
 function gfxMerge(b) {
   const q = Object.assign({}, b), tri = (v, d) => v === 'on' ? 1 : v === 'off' ? 0 : (d || 0);
   if (GOPT.shadow !== 'auto') q.shadow = +GOPT.shadow || b.shadow;
-  q.ao = tri(GOPT.ao, b.ao); q.dof = tri(GOPT.dof, b.dof); q.bloom = tri(GOPT.bloom, b.bloom); q.streak = tri(GOPT.streak, b.streak);
+  q.ao = tri(GOPT.ao, b.ao); q.dof = tri(GOPT.dof, b.dof);
+  if (MOBQ && (!G.gfx || G.gfx === 'auto') && GOPT.dof === 'auto') q.dof = 0; q.bloom = tri(GOPT.bloom, b.bloom); q.streak = tri(GOPT.streak, b.streak);
   if (GOPT.res !== 'auto') q.ss = +GOPT.res || 0;
   return q;
 }
-const QL = () => { const lv = gfxLevel(), k = lv + '|' + GOPT_V; if (k !== qlKey) { qlKey = k; qlObj = gfxMerge(GFX[lv]); } return qlObj; };
+const QL = () => { const lv = gfxLevel(), k = lv + '|' + GOPT_V + '|' + (!G.gfx || G.gfx === 'auto' ? 'a' : 'm'); if (k !== qlKey) { qlKey = k; qlObj = gfxMerge(GFX[lv]); } return qlObj; };
 const shSize = () => Math.min(QL().shadow, GLMAX.tex, GLMAX.rb);
 const gfxLabel = () => G.gfx && G.gfx !== 'auto' ? GFX[G.gfx].name : `Auto (${GFX[gfxAuto].name})`;
 const POST = { w: 0, h: 0, scene: null, bA: null, bB: null, quad: null, pB: null, pBl: null, pC: null, U: {}, black: null, white: null, dext: null, fxOK: false, dofK: 0 };
@@ -14039,7 +14051,7 @@ function watchFps(raw) {
     if (++AUTO.slow >= 2) { AUTO.c30 = true; AUTO.slow = 0; try { localStorage.setItem('red-corner-auto30', '1'); } catch (e) {} AUTO.good = 0; autoSet(ALAD.length - 3); }
     return; }
   AUTO.slow = 0;
-  if (avg < bud * 1.04) { if (++AUTO.good >= 8 && AUTO.i > 0 && now - (AUTO.bad[AUTO.i - 1] || -1e9) > 180000) { AUTO.good = 0; if (ALAD[AUTO.i - 1][0] !== gfxAuto && liveScene()) AUTO.pend = AUTO.i - 1; else autoSet(AUTO.i - 1); } }
+  if (avg < bud * 1.04) { if (++AUTO.good >= 8 && AUTO.i > (MOBQ ? 1 : 0) && now - (AUTO.bad[AUTO.i - 1] || -1e9) > 180000) { AUTO.good = 0; if (ALAD[AUTO.i - 1][0] !== gfxAuto && liveScene()) AUTO.pend = AUTO.i - 1; else autoSet(AUTO.i - 1); } }
   else AUTO.good = 0;
 }
 const SVS = `attribute vec3 aP; attribute vec4 aI0; attribute vec4 aI1; attribute vec4 aI2; uniform float uInst; uniform mat4 uLVP; uniform mat4 uM; void main(){ mat4 M = uM; if (uInst > 0.5) M = mat4(vec4(aI0.xyz, 0.0), vec4(aI1.xyz, 0.0), vec4(aI2.xyz, 0.0), vec4(aI0.w, aI1.w, aI2.w, 1.0)); gl_Position = uLVP * M * vec4(aP, 1.0); }`;
@@ -15702,11 +15714,22 @@ function basisY(y, ref) {
    end half way toward the direction b of the piece after it, so neighbours meet with one cross-section and no seam.
    k0, k1: how far along the bend reaches; a sharply folded joint bends less (its halfway direction is unsteady). */
 function jointDir(y, a) { const m = [y[0] + a[0], y[1] + a[1], y[2] + a[2]], l = vlen(m); return l < 1e-4 ? null : [[m[0] / l, m[1] / l, m[2] / l], clamp((l - .3) / .45, 0, 1)]; }
+/* v70t: the same frame maths as basisY / jointDir, written into scratch arrays so drawing a limb makes no garbage */
+const SJ = { y: [0, 0, 0], m: [0, 0, 0], x: [0, 0, 0], z: [0, 0, 0], p: [0, 0, 0] };
+function basisYTo(y, r, X, Z) {
+  let x0 = y[1] * r[2] - y[2] * r[1], x1 = y[2] * r[0] - y[0] * r[2], x2 = y[0] * r[1] - y[1] * r[0], l = Math.sqrt(x0 * x0 + x1 * x1 + x2 * x2);
+  if (l < 1e-3) { x0 = 0; x1 = y[2]; x2 = -y[1]; l = Math.sqrt(x1 * x1 + x2 * x2);
+    if (l < 1e-3) { x0 = y[1]; x1 = -y[0]; x2 = 0; l = Math.sqrt(x0 * x0 + x1 * x1); } }
+  l = l || 1; x0 /= l; x1 /= l; x2 /= l; X[0] = x0; X[1] = x1; X[2] = x2;
+  Z[0] = x1 * y[2] - x2 * y[1]; Z[1] = x2 * y[0] - x0 * y[2]; Z[2] = x0 * y[1] - x1 * y[0];
+}
+function jointDirTo(y, a, out) { const m0 = y[0] + a[0], m1 = y[1] + a[1], m2 = y[2] + a[2], l = Math.sqrt(m0 * m0 + m1 * m1 + m2 * m2); if (l < 1e-4) return -1; out[0] = m0 / l; out[1] = m1 / l; out[2] = m2 / l; return clamp((l - .3) / .45, 0, 1); }
 function segJ(mesh, p0, p1, g, m, e, ref, a, k0, b, k1) {
-  const d = sub3(p1, p0), L = vlen(d) || 1e-4, y = [d[0] / L, d[1] / L, d[2] / L], R = ref || UP;
-  if (a && k0) { const j = jointDir(y, a); if (j && j[1] > 0) { const bb = basisY(j[0], R); setM(p0, bb[0], j[0], bb[2], g, L, g); MM2.set(MM); PUTSK = k0 * j[1]; } }
-  if (b && k1) { const j = jointDir(y, b); if (j && j[1] > 0) { const bb = basisY(j[0], R); setM(at(p1, j[0], -L), bb[0], j[0], bb[2], g, L, g); MM3.set(MM); PUTSK2 = k1 * j[1]; } }
-  const bs = basisY(y, R); setM(p0, bs[0], y, bs[2], g, L, g); put(mesh, m, e);
+  const d0 = p1[0] - p0[0], d1 = p1[1] - p0[1], d2 = p1[2] - p0[2], L = Math.sqrt(d0 * d0 + d1 * d1 + d2 * d2) || 1e-4, y = SJ.y, R = ref || UP;
+  y[0] = d0 / L; y[1] = d1 / L; y[2] = d2 / L;
+  if (a && k0) { const jk = jointDirTo(y, a, SJ.m); if (jk > 0) { basisYTo(SJ.m, R, SJ.x, SJ.z); setM(p0, SJ.x, SJ.m, SJ.z, g, L, g); MM2.set(MM); PUTSK = k0 * jk; } }
+  if (b && k1) { const jk = jointDirTo(y, b, SJ.m); if (jk > 0) { basisYTo(SJ.m, R, SJ.x, SJ.z); const P = SJ.p; P[0] = p1[0] - SJ.m[0] * L; P[1] = p1[1] - SJ.m[1] * L; P[2] = p1[2] - SJ.m[2] * L; setM(P, SJ.x, SJ.m, SJ.z, g, L, g); MM3.set(MM); PUTSK2 = k1 * jk; } }
+  basisYTo(y, R, SJ.x, SJ.z); setM(p0, SJ.x, y, SJ.z, g, L, g); put(mesh, m, e);
 }
 /* a limb segment whose first part bends toward another direction d2 (k: how far along the bend reaches) */
 function segBend(mesh, p0, p1, g, m, e, ref, d2, k) {
@@ -17527,6 +17550,7 @@ const LK = norm([.25, 1, .35]), LB = norm([-.35, .55, -1]), LF = norm([.8, .25, 
 const HAZE = [[0, 0], [-2.1, -.6], [2.1, -.6], [-1.1, -1.8], [1.1, -1.8]];
 const SINST = { gen: -1, ok: false, loc: null, uI: null }, SGRP = new Map();
 function shadowPass(mid, bare) {
+  { const cap = fpsCap() || autoCap(); if (MOBQ && SHD.ok && !PHOTO.on && SHD.lastFb === SHD.fb && SHD.lastBare === bare && (!cap || cap >= 60) && (FRAME_N & 1)) return; SHD.lastFb = SHD.fb; SHD.lastBare = bare; }
   const cen = [mid[0], .8, mid[1]], eye = at(cen, LK, 14);
   lookAt(LV, eye, cen); ortho(LP, -4.4, 4.4, -4.4, 4.4, 5, 24); mul4(LVP, LP, LV);
   if (!SHD.ok) return;
@@ -17535,13 +17559,13 @@ function shadowPass(mid, bare) {
   vaoOff(); gl.useProgram(sprog); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.enableVertexAttribArray(0);
   gl.uniformMatrix4fv(SUL.uLVP, false, LVP); curMesh = null;
   SINST.ok = false; if (instReady() && !PHOTO.on) { if (SINST.gen !== VAO_GEN) { SINST.gen = VAO_GEN; SINST.loc = ['aI0', 'aI1', 'aI2'].map(n => gl.getAttribLocation(sprog, n)); SINST.uI = gl.getUniformLocation(sprog, 'uInst'); } SINST.ok = !!SINST.uI && SINST.loc.every(l => l >= 0); }
-  const S0 = MESH.sph, S1 = MESH.sphHi, S2 = MESH.sphMid, S3 = MESH.sphLo;
+  const S0 = MESH.sph, S1 = MESH.sphHi, S2 = MESH.sphMid, S3 = MESH.sphLo; GPN = 0;
   for (const c of cmds) { if (!c.sh) continue; let sm = c.mesh;
     { const M = c.M, dx = M[12] - mid[0], dz = M[14] - mid[1]; if (dx * dx + dz * dz > 42) continue;
       if (sm === S0 || sm === S1 || sm === S2 || sm === S3) { const q2 = Math.max(M[0] * M[0] + M[1] * M[1] + M[2] * M[2], M[4] * M[4] + M[5] * M[5] + M[6] * M[6], M[8] * M[8] + M[9] * M[9] + M[10] * M[10]); if (q2 < .00032) continue; } }
     if (sm === S0 || sm === S1 || sm === S2 || sm === S3) { const M = c.M, r2 = Math.max(M[0] * M[0] + M[1] * M[1] + M[2] * M[2], M[4] * M[4] + M[5] * M[5] + M[6] * M[6], M[8] * M[8] + M[9] * M[9] + M[10] * M[10]); sm = r2 > .0049 ? MESH.sph : r2 > .0004 ? (MESH.sphMid || MESH.sph) : (MESH.sphLo || MESH.sph); }
     else sm = sm.lo || sm;
-    if (SINST.ok) { let g = SGRP.get(sm); if (!g) { g = []; SGRP.set(sm, g); } g.push(c); continue; }
+    if (SINST.ok) { let g = SGRP.get(sm); if (!g) { g = GPOOL[GPN] || (GPOOL[GPN] = []); GPN++; g.length = 0; SGRP.set(sm, g); } g.push(c); continue; }
     bindMesh(sm, false); gl.uniformMatrix4fv(SUL.uM, false, c.M); gl.drawElements(gl.TRIANGLES, sm.n, gl.UNSIGNED_SHORT, 0); PERF.dc++; }
   if (SINST.ok) { for (const [sm, g] of SGRP) { bindMesh(sm, false);
       if (g.length === 1) { gl.uniformMatrix4fv(SUL.uM, false, g[0].M); gl.drawElements(gl.TRIANGLES, sm.n, gl.UNSIGNED_SHORT, 0); PERF.dc++; continue; }
@@ -17590,21 +17614,21 @@ function drawInst(mesh, m, emi, L) {
   gl.uniform1f(INST.uI, 0);
   for (let k = 0; k < 3; k++) { X.vertexAttribDivisorANGLE(Lc[k], 0); gl.disableVertexAttribArray(Lc[k]); }
 }
-const IGRP = new Map();
+const IGRP = new Map(), GPOOL = []; let GPN = 0;
 function drawPeople() {
   if (instReady() && !PHOTO.on) { drawPeopleInst(); return; }
   drawPeople0();
 }
 function drawPeopleInst() {
   const E = OCC.e, LP2 = LODPX * LODPX, S0 = MESH.sph, S1 = MESH.sphHi, S2 = MESH.sphMid, S3 = MESH.sphLo;
-  IGRP.clear(); let fx0 = 0;
+  IGRP.clear(); GPN = 0; let fx0 = 0;
   for (const c of cmds) { if (c.nm) continue;
     const sm = c.mesh, isS = sm === S0 || sm === S1 || sm === S2 || sm === S3;
     if (LP2 && E && isS) { const M = c.M, q2 = Math.max(M[0] * M[0] + M[1] * M[1] + M[2] * M[2], M[4] * M[4] + M[5] * M[5] + M[6] * M[6], M[8] * M[8] + M[9] * M[9] + M[10] * M[10]), dx = M[12] - E[0], dy = M[13] - E[1], dz = M[14] - E[2]; if (q2 * LP2 < .09 * (dx * dx + dy * dy + dz * dz)) continue; }
     const m = c.m;
     if (c.sk || c.sk2 || (m.alpha != null && m.alpha < 1)) { if (c.fx !== fx0) { fx0 = c.fx; fxUni(c.fx); } MM.set(c.M); NM.set(c.N); skUni(c); drawM(sm, m, c.e); continue; }
-    const k = iid(sm) + '|' + iid(m) + '|' + iid(c.e) + '|' + iid(c.fx);
-    let g = IGRP.get(k); if (!g) { g = []; IGRP.set(k, g); } g.push(c);
+    const i1 = iid(sm), i2 = iid(m), i3 = iid(c.e), i4 = iid(c.fx), k = i1 < 8192 && i2 < 8192 && i3 < 8192 && i4 < 8192 ? ((i1 * 8192 + i2) * 8192 + i3) * 8192 + i4 : i1 + '|' + i2 + '|' + i3 + '|' + i4;
+    let g = IGRP.get(k); if (!g) { g = GPOOL[GPN] || (GPOOL[GPN] = []); GPN++; g.length = 0; IGRP.set(k, g); } g.push(c);
   }
   skUni(null);
   for (const g of IGRP.values()) { const c = g[0];
@@ -19439,6 +19463,9 @@ let started = false, last = 0;
 let FRAME_N = 0, lastFrame = 0, FPSCAP;
 /* the frame-rate limit: 0 means as fast as the screen refreshes */
 function fpsCap() { if (FPSCAP === undefined) { try { const v = localStorage.getItem('red-corner-fpscap'); FPSCAP = v != null ? (+v || 0) : (G.fps30 ? 30 : 0); } catch (e) { FPSCAP = G.fps30 ? 30 : 0; } } return FPSCAP; }
+/* v70s: a phone with a 90/120 Hz screen draws at 60 unless the player picks a higher cap */
+const MOBQ = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
+const phoneCap = () => MOBQ && !fpsCap() && HZ.hz > 65 ? 60 : 0;
 const capK = () => { const c = fpsCap() || autoCap(); return c && c < 60 ? 60 / c : 1; };
 /* the screen's refresh rate, measured from the browser's frame timing */
 const HZ = { buf: [], last: 0, hz: 0 };
@@ -19450,6 +19477,7 @@ function hzNote(now) {
 function fpsLabel() {
   const c = fpsCap(), hz = HZ.hz;
   if (!c && autoCap()) return 'Auto: a steady 30 on this phone';
+  if (!c && phoneCap()) return 'Auto: 60' + (hz ? ` (your screen: ${hz} Hz)` : '');
   if (!c) return 'Max' + (hz ? ` (your screen: ${hz} Hz)` : '');
   if (c === 30) return 'Battery saver (30)';
   return c + ' fps' + (hz && c > hz + 3 ? ` (your screen shows up to ${hz})` : '');
@@ -19468,7 +19496,7 @@ function frame(now) {
   try { pollPad(); } catch (e) { if (!pollPad.err) { pollPad.err = 1; console.warn('controller', e); } }
   try { musDirect(); } catch (e) {}
   hzNote(now);
-  { const c = fpsCap() || autoCap(); if (c) { const iv = 1000 / c; if (now - lastFrame < iv - 1) { requestAnimationFrame(frame); return; } lastFrame = Math.max(lastFrame + iv, now - iv); } else lastFrame = now; }
+  { const c = fpsCap() || autoCap() || phoneCap(); if (c) { const iv = 1000 / c; if (now - lastFrame < iv - 1) { requestAnimationFrame(frame); return; } lastFrame = Math.max(lastFrame + iv, now - iv); } else lastFrame = now; }
   fpsShow(now); try { flowUI(); } catch (e) {}
   const raw = Math.min(.034, Math.max(0, (now - last) / 1000)); last = now;
   let dt = raw;
@@ -19538,6 +19566,7 @@ function start() {
 }
 function start0() {
   if (started) return; started = true;
+  setTimeout(function vxEarly() { try { if (['fight', 'intro', 'walk', 'ko', 'replay'].includes(G.phase)) { setTimeout(vxEarly, 4000); return; } voxPrep(); } catch (e) {} }, 3500);
   const returning = load(); paintMute(); paintView();
   resize();
   glOK = initGL();
