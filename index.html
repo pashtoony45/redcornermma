@@ -19599,21 +19599,26 @@ function start0() {
       ['Half resolution', () => { tests.k0 = RS.k; RS.k = .5; resize(); }, () => { RS.k = tests.k0; resize(); }],
     ];
     const out = []; let ti = 0;
-    const live = done => { window.__rcST = false; G.auto = true; G.freeze = false; PERF.on = true; PERF.reset(); const F = []; let lt = 0, pu = 0, pr = 0, po = 0; const t0 = performance.now();
-      const tick = t => { const u = PERF.upd - pu, r = PERF.ren - pr, o = PERF.ovl - po; pu = PERF.upd; pr = PERF.ren; po = PERF.ovl;
-        if (lt) { let sp = false; try { sp = !!(window.speechSynthesis && speechSynthesis.speaking); } catch (e) {} F.push({ d: t - lt, u, r, o, sp, vx: !!VXC.on, ph: G.phase }); } lt = t;
-        if (t - t0 < 15000) requestAnimationFrame(tick); else { PERF.on = false; done(F); } };
-      requestAnimationFrame(tick); };
+    const live = done => { window.__rcST = false; G.auto = true; G.freeze = false; PERF.on = true; PERF.reset();
+      const V = [['Normal', () => {}, () => {}], ['2D effects layer off', () => { ov.style.visibility = 'hidden'; }, () => { ov.style.visibility = ''; }],
+        ['Low graphics', () => { V.g0 = G.gfx; V.k0 = RS.k; G.gfx = 'low'; RS.k = 1; try { applyGfx(); } catch (e) {} resize(); }, () => { G.gfx = V.g0; RS.k = V.k0; try { applyGfx(); } catch (e) {} resize(); }]];
+      const R = []; let vi = 0, F = [], lt = 0, pu = 0, pr = 0, po = 0, t0 = 0;
+      const startV = () => { msg('Testing a live fight: ' + V[vi][0] + ' (' + (vi + 1) + ' of 3)'); V[vi][1](); F = []; lt = 0; pu = PERF.upd; pr = PERF.ren; po = PERF.ovl; t0 = 0; requestAnimationFrame(tick); };
+      const tick = t => { if (!t0) t0 = t + 600; const u = PERF.upd - pu, r = PERF.ren - pr, o = PERF.ovl - po; pu = PERF.upd; pr = PERF.ren; po = PERF.ovl;
+        if (lt && t > t0) { let sp = false; try { sp = !!(window.speechSynthesis && speechSynthesis.speaking); } catch (e) {} F.push({ d: t - lt, u, r, o, sp, vx: !!VXC.on, ph: G.phase }); } lt = t;
+        if (t - t0 < 5000) { requestAnimationFrame(tick); return; }
+        V[vi][2](); R.push([V[vi][0], F]); vi++; if (vi < V.length) setTimeout(startV, 300); else { PERF.on = false; done(R); } };
+      startV(); };
     const run = () => {
       window.__rcST = true; G.auto = true; G.freeze = false; G.paused = false;
       const step = () => {
-        if (ti >= tests.length) { msg('Testing: a live fight (15 seconds)'); live(finish); return; }
+        if (ti >= tests.length) { live(finish); return; }
         const [nm, on, off] = tests[ti]; msg('Testing: ' + nm + ' (' + (ti + 1) + ' of ' + tests.length + ')');
         setTimeout(() => { try { on(); timeFrames(15); const r = timeFrames(45); out.push([nm, r]); } catch (e) { out.push([nm, { err: String(e && e.message || e) }]); } try { off(); } catch (e) {} ti++; setTimeout(step, 60); }, 60);
       };
       step();
     };
-    const finish = (F) => {
+    const finish = (R) => {
       let logic = 0; try { const t0 = performance.now(); for (let i = 0; i < 300; i++) update(1 / 60); logic = (performance.now() - t0) / 300; } catch (e) {}
       window.__rcST = false; window.__rcSTrun = false; G.auto = false;
       let gpu = ''; try { const ex = gl.getExtension('WEBGL_debug_renderer_info'); gpu = String(gl.getParameter(ex ? ex.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''); } catch (e) {}
@@ -19623,16 +19628,10 @@ function start0() {
       showSheet(`<div data-noi18n="1"><p class="eyebrow">Speed test · send this screenshot</p>
         <table style="width:100%;border-collapse:collapse;font:14px/1.5 system-ui,sans-serif;text-align:left"><tr style="color:#abaed2"><th>Frame</th><th>Typical</th><th>Slowest 10%</th><th>Draws</th></tr>${rows}
         <tr><td>Game logic only</td><td colspan="3">${logic.toFixed(2)} ms</td></tr></table>
-        ${F && F.length ? (() => { const iv = F.map(x => x.d), m = med(iv), S = F.filter(x => x.d > 20), n = S.length || 1, avg = (A, k) => A.reduce((a, x) => a + x[k], 0) / (A.length || 1);
-          const pc = k => Math.round(100 * S.filter(x => x[k]).length / n), A = F.filter(x => x.sp).length, ph = {}; S.forEach(x => ph[x.ph] = (ph[x.ph] || 0) + 1);
-          return `<p class="eyebrow" style="margin-top:12px">Live fight · 15 seconds</p><table style="width:100%;border-collapse:collapse;font:14px/1.5 system-ui,sans-serif;text-align:left">
-          <tr><td>Real frame rate</td><td>${Math.round(1000 / m)} fps · longest frame ${Math.max(...iv).toFixed(0)} ms</td></tr>
-          <tr><td>Slow frames (over 20 ms)</td><td>${S.length} of ${iv.length}</td></tr>
-          <tr><td>All frames: logic / 3D / 2D</td><td>${avg(F, 'u').toFixed(1)} / ${avg(F, 'r').toFixed(1)} / ${avg(F, 'o').toFixed(1)} ms</td></tr>
-          <tr><td>Slow frames: logic / 3D / 2D</td><td>${avg(S, 'u').toFixed(1)} / ${avg(S, 'r').toFixed(1)} / ${avg(S, 'o').toFixed(1)} ms</td></tr>
-          <tr><td>Slow while voice talking</td><td>${pc('sp')}% (voice on ${Math.round(100 * A / F.length)}% of the time)</td></tr>
-          <tr><td>Slow while sounds loading</td><td>${pc('vx')}%</td></tr>
-          <tr><td>Slow frames by moment</td><td>${Object.entries(ph).map(([k, v]) => k + ' ' + v).join(', ') || '-'}</td></tr></table>`; })() : ''}
+        ${R && R.length ? (() => { const sum = F => { const iv = F.map(x => x.d), S = F.filter(x => x.d > 20); return { fps: Math.round(1000 * F.length / (iv.reduce((a, x) => a + x, 0) || 1)), slow: S.length, n: F.length, lng: Math.max(0, ...iv), u: S.reduce((a, x) => a + x.u, 0) / (S.length || 1), r: S.reduce((a, x) => a + x.r, 0) / (S.length || 1), o: S.reduce((a, x) => a + x.o, 0) / (S.length || 1), sp: S.filter(x => x.sp).length }; };
+          return `<p class="eyebrow" style="margin-top:12px">Live fight · 3 × 5 seconds</p><table style="width:100%;border-collapse:collapse;font:14px/1.5 system-ui,sans-serif;text-align:left"><tr style="color:#abaed2"><th>Live</th><th>Avg fps</th><th>Slow frames</th><th>Longest</th></tr>
+          ${R.map(([nm, F]) => { const q = sum(F); return `<tr><td>${nm}</td><td>${q.fps}</td><td>${q.slow} of ${q.n}</td><td>${q.lng.toFixed(0)} ms</td></tr>`; }).join('')}</table>
+          <p style="font:13px/1.5 system-ui,sans-serif;color:#abaed2">${(() => { const q = sum(R[0][1]); return `Normal, slow frames: logic ${q.u.toFixed(1)} · 3D ${q.r.toFixed(1)} · 2D ${q.o.toFixed(1)} ms · voice talking in ${q.sp} of them`; })()}</p>`; })() : ''}
         <p style="font:13px/1.5 system-ui,sans-serif;color:#abaed2;margin-top:10px">Graphics: ${lv} · picture ${glc.width}×${glc.height} (${Math.round(RS.k * 100)}%) · screen ${cw}×${ch} · ${gpu || 'unknown chip'} · ${navigator.hardwareConcurrency || '?'} cores · ${navigator.userAgent.replace(/^.*?\(|\).*$/g, '').slice(0, 60)}</p>
         <p style="font:13px/1.5 system-ui,sans-serif;color:#abaed2">16.7 ms or less = 60 fps. Over 16.7 ms = drops to 30.</p>
         <button class="go" type="button" data-go="title">Done</button></div>`, 'sheet--hub');
