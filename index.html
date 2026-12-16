@@ -13997,19 +13997,19 @@ function watchRes(raw) {
   if (GOPT.res !== 'auto') { if (RS.k !== 1) { RS.k = 1; resize(); } return; }
   if (RS.hold > 0) { RS.hold -= raw; return; }
   RS.n++; RS.sum += raw;
-  if (RS.n < 45) return;
-  const avg = RS.sum / RS.n / capK(); RS.n = 0; RS.sum = 0;
+  if (RS.n < 20) return;
+  const avg0 = RS.sum / RS.n / capK(), scrR = HZ.menuHz || HZ.hz, avg = scrR >= 25 && scrR < 45 ? avg0 * scrR / 60 : avg0; RS.n = 0; RS.sum = 0;
   if (avg > 1 / 45 && RS.k <= .86 && G.gfx && G.gfx !== 'auto' && G.gfx !== 'low' && G.phase === 'fight' && !RS.tip) { RS.tip = 1; try { achToast('Running slowly', 'Graphics: Auto keeps it smooth', 'none'); } catch (e) {} }
   const tn = performance.now();
-  if (avg > 1 / 54 && RS.k > .85) { RS.k = Math.max(.85, RS.k - .05); RS.hold = 1; RS.good = 0; RS.downT = tn; resize(); }
+  if (avg > 1 / 54 && RS.k > .56) { RS.k = Math.max(.55, RS.k - .1); RS.hold = 1; RS.good = 0; RS.downT = tn; resize(); }
   else if (avg < 1 / 61 && RS.k < 1 && tn - (RS.downT || -1e9) > 20000) { RS.good = (RS.good || 0) + 1; if (RS.good >= 10) { RS.good = 0; RS.k = Math.min(1, RS.k + .05); RS.hold = 1.5; resize(); } }
   else RS.good = 0;
 }
 /* Auto quality aims at 60 frames a second (or the screen's rate if lower). One ladder of steps, quality level and picture
    size together; it steps down within about a second when frames run long, and climbs back slowly when there is time to
    spare, never back onto a step that failed in the last three minutes. The step that held is kept for next time. */
-const ALAD = [['ultra', 1], ['high', 1], ['high', .9], ['medium', 1], ['medium', .9], ['low', 1], ['low', .85]];
-const AUTO = { i: -1, n: 0, sum: 0, hold: 2, good: 0, bad: {}, pend: null, slow: 0, c30: (() => { try { return localStorage.getItem('red-corner-auto30') === '1'; } catch (e) { return false; } })() };
+const ALAD = [['ultra', 1], ['high', 1], ['high', .9], ['medium', 1], ['medium', .9], ['low', 1], ['low', .85], ['low', .75], ['low', .65]];
+const AUTO = { i: -1, n: 0, sum: 0, hold: 2, good: 0, bad: {}, pend: null, slow: 0, c30: (() => { try { localStorage.removeItem('red-corner-auto30'); return false; if (localStorage.getItem('red-corner-c30r') !== '1') { localStorage.removeItem('red-corner-auto30'); localStorage.removeItem('red-corner-autolad'); localStorage.setItem('red-corner-c30r', '1'); } return localStorage.getItem('red-corner-auto30') === '1'; } catch (e) { return false; } })() };
 /* v70: on Auto, a phone that cannot keep up even at the lowest step runs at a steady 30 */
 const autoCap = () => AUTO.c30 && (!G.gfx || G.gfx === 'auto') ? 30 : 0;
 /* the moments a quality-level change would show as a hitch */
@@ -14029,7 +14029,7 @@ function autoStart() {
     const vweak = /Mali-(4\d\d|T[67]\d\d|G31)\b|Adreno \(TM\) (3\d\d|50[4-8])\b|PowerVR SGX|GE8[0-3]\d\d/i.test(gpu);
     const wgpu = vweak || /Mali-(T8\d\d|G51|G52|G57)\b|Adreno \(TM\) (51\d|60[5-9]|61\d)\b|PowerVR/i.test(gpu);
     i = vweak ? 6 : weak || wgpu ? 5 : mob ? 3 : 1;
-    if (vweak && !fpsCap()) { AUTO.c30 = true; try { localStorage.setItem('red-corner-auto30', '1'); } catch (e) {} } }
+    if (false) { AUTO.c30 = true; try { localStorage.setItem('red-corner-auto30', '1'); } catch (e) {} } }
   autoSet(i);
 }
 function watchFps(raw) {
@@ -14037,18 +14037,18 @@ function watchFps(raw) {
   if (AUTO.i < 0) { autoStart(); return; }
   if (G.freeze || G.paused || document.hidden) { AUTO.n = 0; AUTO.sum = 0; return; }
   if (AUTO.hold > 0) { AUTO.hold -= raw; return; }
-  AUTO.n++; AUTO.sum += raw; if (AUTO.n < 40) return;
-  const avg = AUTO.sum / AUTO.n / capK(), hz = HZ.hz >= 45 ? Math.min(60, HZ.hz) : 60, bud = 1 / hz, now = performance.now(); AUTO.n = 0; AUTO.sum = 0;
+  AUTO.n++; AUTO.sum += raw; if (AUTO.n < 20) return;
+  const scr = HZ.menuHz || HZ.hz, avg = AUTO.sum / AUTO.n / capK(), hz = scr >= 45 ? Math.min(60, scr) : scr >= 25 ? scr : 60, bud = 1 / hz, now = performance.now(); AUTO.n = 0; AUTO.sum = 0;
   /* a level change waiting for a break in the action */
   if (AUTO.pend != null && !liveScene()) { const pi = AUTO.pend; AUTO.pend = null; autoSet(pi); return; }
   if (avg > bud * 1.12 && AUTO.i < ALAD.length - 1) { AUTO.bad[AUTO.i] = now; AUTO.good = 0;
     const ni = AUTO.i + 1;
     if (ALAD[ni][0] !== gfxAuto && liveScene() && avg < bud * 1.6) {
       /* mid-fight: only the picture shrinks now (cheap); the level change waits for the break */
-      AUTO.pend = ni; AUTO.i = ni; if (GOPT.res === 'auto' && RS.k > .86) { RS.k = Math.max(.85, RS.k - .1); resize(); } AUTO.hold = 1.2; return; }
+      AUTO.pend = ni; AUTO.i = ni; if (GOPT.res === 'auto' && RS.k > .56) { RS.k = Math.max(.55, RS.k - .1); resize(); } AUTO.hold = 1.2; return; }
     autoSet(ni); return; }
-  if (avg > bud * 1.12 && AUTO.i >= ALAD.length - 1 && !AUTO.c30 && !fpsCap()) {
-    if (++AUTO.slow >= 2) { AUTO.c30 = true; AUTO.slow = 0; try { localStorage.setItem('red-corner-auto30', '1'); } catch (e) {} AUTO.good = 0; autoSet(ALAD.length - 3); }
+  if (avg > bud * 1.12 && AUTO.i >= ALAD.length - 1) {
+    AUTO.good = 0; if (GOPT.res === 'auto' && RS.k > .56) { RS.k = Math.max(.55, RS.k - .1); resize(); } AUTO.hold = .5;
     return; }
   AUTO.slow = 0;
   if (avg < bud * 1.04) { if (++AUTO.good >= 8 && AUTO.i > (MOBQ ? 1 : 0) && now - (AUTO.bad[AUTO.i - 1] || -1e9) > 180000) { AUTO.good = 0; if (ALAD[AUTO.i - 1][0] !== gfxAuto && liveScene()) AUTO.pend = AUTO.i - 1; else autoSet(AUTO.i - 1); } }
@@ -19465,14 +19465,14 @@ let FRAME_N = 0, lastFrame = 0, FPSCAP;
 function fpsCap() { if (FPSCAP === undefined) { try { const v = localStorage.getItem('red-corner-fpscap'); FPSCAP = v != null ? (+v || 0) : (G.fps30 ? 30 : 0); } catch (e) { FPSCAP = G.fps30 ? 30 : 0; } } return FPSCAP; }
 /* v70s: a phone with a 90/120 Hz screen draws at 60 unless the player picks a higher cap */
 const MOBQ = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
-const phoneCap = () => MOBQ && !fpsCap() && HZ.hz > 65 ? 60 : 0;
+const phoneCap = () => 0; /* v70v: no frame cap unless the player sets one */
 const capK = () => { const c = fpsCap() || autoCap(); return c && c < 60 ? 60 / c : 1; };
 /* the screen's refresh rate, measured from the browser's frame timing */
 const HZ = { buf: [], last: 0, hz: 0 };
 function hzNote(now) {
   if (HZ.last) { const d = now - HZ.last; if (d > 2 && d < 60) { HZ.buf.push(d); if (HZ.buf.length > 90) HZ.buf.shift(); } }
   HZ.last = now;
-  if (HZ.buf.length >= 30 && (FRAME_N & 31) === 0) { const b = HZ.buf.slice().sort((x, y) => x - y), m = b[b.length >> 1]; const raw = 1000 / m; HZ.hz = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 170, 180, 200, 240, 360].reduce((a, x) => Math.abs(x - raw) < Math.abs(a - raw) ? x : a, 60); }
+  if (HZ.buf.length >= 30 && (FRAME_N & 31) === 0) { const b = HZ.buf.slice().sort((x, y) => x - y), m = b[b.length >> 1]; const raw = 1000 / m; HZ.hz = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 170, 180, 200, 240, 360].reduce((a, x) => Math.abs(x - raw) < Math.abs(a - raw) ? x : a, 60); if (['menu', 'title', 'result'].includes(G.phase) || !sheet.hidden) HZ.menuHz = HZ.hz; }
 }
 function fpsLabel() {
   const c = fpsCap(), hz = HZ.hz;
@@ -19567,7 +19567,7 @@ function start() {
 function start0() {
   if (started) return; started = true;
   setTimeout(function vxEarly() { try { if (['fight', 'intro', 'walk', 'ko', 'replay'].includes(G.phase)) { setTimeout(vxEarly, 4000); return; } voxPrep(); } catch (e) {} }, 3500);
-  const returning = load(); paintMute(); paintView();
+  const returning = load(); try { if ((!G.gfx || G.gfx === 'auto') && localStorage.getItem('red-corner-low70v') !== '1') G.gfx = 'low'; localStorage.setItem('red-corner-low70v', '1'); } catch (e) {} paintMute(); paintView();
   resize();
   glOK = initGL();
   if (!returning) { resetCareer(); G.made = false; }
