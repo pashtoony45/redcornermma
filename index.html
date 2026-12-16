@@ -79,8 +79,8 @@ window.RC_WEB = true;
   }
   window.RCAds = {
     ok: function () { return false; }, rewardReady: function () { return false; }, online: function () { return true; },
-    breakDue: function () { return started > 0 && since >= 1 && Date.now() - lastBreak > 30000; },
-    fightStarted: function () { started++; since++; },
+    breakDue: function () { return !window.__rcSTrun && started > 0 && since >= 1 && Date.now() - lastBreak > 30000; },
+    fightStarted: function () { if (window.__rcSTrun) return; started++; since++; },
     interstitial: function (cb) { lastBreak = Date.now(); since = 0; breakScreen(cb); },
     rewarded: function (cb) { cb(true); },
     privacyRequired: function () { return false; }, privacy: function () {}
@@ -10190,7 +10190,7 @@ function go(act) {
   else if (act === 'gfxopt' || act === 'pgfxopt') showGopt(act === 'pgfxopt');
   else if (/^p?gopt:/.test(act)) { const k = act.split(':')[1], it = GOPT_LIST.find(x => x[0] === k); if (it) { const o = it[2], i = o.indexOf(String(GOPT[k])); GOPT[k] = o[(i + 1) % o.length]; goptSave(); } showGopt(act[0] === 'p'); }
   else if (act === 'goptreset' || act === 'pgoptreset') { GOPT = Object.assign({}, GOPT_DEF); goptSave(); showGopt(act[0] === 'p'); }
-  else if (act === 'goptlv' || act === 'pgoptlv') { const o = ['auto', 'cinematic', 'ultra', 'high', 'medium', 'low'], i = o.indexOf(G.gfx || 'auto'); G.gfx = o[(i + 1) % o.length]; FPS.hold = 3; FPS.n = 0; FPS.sum = 0; GOPT_V++; applyGfx(); save(); showGopt(act[0] === 'p'); }
+  else if (act === 'goptlv' || act === 'pgoptlv') { const o = ['auto', 'cinematic', 'ultra', 'high', 'medium', 'low'], i = o.indexOf(G.gfx || 'auto'); G.gfx = o[(i + 1) % o.length]; RS.k = 1; RS.good = 0; RS.hold = 2; FPS.hold = 3; FPS.n = 0; FPS.sum = 0; GOPT_V++; applyGfx(); save(); showGopt(act[0] === 'p'); }
   else if (act === 'devvoice') { devVoice = !devVoice; try { localStorage.setItem('red-corner-devvoice', devVoice ? '1' : '0'); } catch (e) {} voCache = null; reshow(); }
   else if (act === 'ctl') { G.page = 'ctl'; showSheet(ctlHtml(false), 'sheet--hub sheet--side'); }
   else if (act === 'pctl') showSheet(ctlHtml(true), 'sheet--hub');
@@ -10353,10 +10353,10 @@ function go(act) {
   else if (act === 'psnd') { muteBtn.click(); showSheet(pauseHtml(), 'sheet--hub sheet--pause'); }
   else if (act === 'pvoice') { voiceTest(); setTimeout(() => { if (G.paused) showSheet(pauseHtml(), 'sheet--hub sheet--pause'); }, 1500); }
   else if (act === 'pbuzz') { G.noBuzz = !G.noBuzz; save(); showSheet(pauseHtml(), 'sheet--hub sheet--pause'); }
-  else if (act === 'pgfx') { const o = ['auto', 'cinematic', 'ultra', 'high', 'medium', 'low'], i = o.indexOf(G.gfx || 'auto'); G.gfx = o[(i + 1) % o.length]; FPS.hold = 3; FPS.n = 0; FPS.sum = 0; applyGfx(); save(); showSheet(pauseHtml(), 'sheet--hub sheet--pause'); }
+  else if (act === 'pgfx') { const o = ['auto', 'cinematic', 'ultra', 'high', 'medium', 'low'], i = o.indexOf(G.gfx || 'auto'); G.gfx = o[(i + 1) % o.length]; RS.k = 1; RS.good = 0; RS.hold = 2; FPS.hold = 3; FPS.n = 0; FPS.sum = 0; applyGfx(); save(); showSheet(pauseHtml(), 'sheet--hub sheet--pause'); }
   else if (act === 'phelp') showSheet(`<p class="eyebrow">Paused</p><h2 class="verdict verdict--sm">How to fight</h2>${rulesHtml()}<div class="actions"><button class="go" id="go" type="button" data-go="pause">Back</button></div>`, 'sheet--hub');
   else if (act === 'concede') { G.paused = false; voResume(); hideSheet(); finish(G.B, G.A, 'TKO · retirement', 'Retired', true); }
-  else if (act === 'gfx') { const o = ['auto', 'cinematic', 'ultra', 'high', 'medium', 'low'], i = o.indexOf(G.gfx || 'auto'); G.gfx = o[(i + 1) % o.length]; FPS.hold = 3; FPS.n = 0; FPS.sum = 0; applyGfx(); save(); reshow(); }
+  else if (act === 'gfx') { const o = ['auto', 'cinematic', 'ultra', 'high', 'medium', 'low'], i = o.indexOf(G.gfx || 'auto'); G.gfx = o[(i + 1) % o.length]; RS.k = 1; RS.good = 0; RS.hold = 2; FPS.hold = 3; FPS.n = 0; FPS.sum = 0; applyGfx(); save(); reshow(); }
   else if (act === 'fightnight') { if (G.sc) scEnd(); const e = evById(me.event); if (!e) { newFight(); return; } showSheet(cardHtml(e, G.weighNote || ''), 'sheet--hub'); }
   else if (act === 'myfight') { const e = evById(me.event); if (e) simBouts(e); save(); newFight(); }
   else if (act === 'myauto') { const e = evById(me.event); if (e) simBouts(e); save(); newFight(); if (G.A && canAuto()) setAuto(true); }
@@ -19501,7 +19501,7 @@ function frame(now) {
   { const c = fpsCap() || autoCap() || phoneCap(); if (c) { const iv = 1000 / c; if (now - lastFrame < iv - 1) { requestAnimationFrame(frame); return; } lastFrame = Math.max(lastFrame + iv, now - iv); } else lastFrame = now; }
   fpsShow(now); try { flowUI(); } catch (e) {}
   const raw = Math.min(.034, Math.max(0, (now - last) / 1000)); last = now;
-  let dt = raw;
+  let dt = raw; { const q = 1 / (HZ.hz || 60); if (raw > q * .5 && raw < .034) dt = Math.min(.034, Math.max(q, Math.round(raw / q) * q)); }
   if (G.xr) dt *= xrTick(raw);
   if (G.slow > 0) { G.slow -= raw; dt *= .35; }
   if (G.hitStop > 0) { G.hitStop -= raw; dt *= .06; }
@@ -19586,7 +19586,7 @@ function start0() {
     box.style.cssText = 'position:fixed;inset:0;z-index:2147483400;display:grid;place-content:center;gap:10px;padding:24px;text-align:center;background:rgba(10,11,24,.92);color:#f4f2ec;font:600 18px/1.4 system-ui,sans-serif';
     box.innerHTML = '<div style="font-size:26px">Speed test</div><div id="stMsg">Starting a fight…</div><div style="color:#abaed2;font-size:14px">About 20 seconds. Keep the screen on.</div>';
     document.body.appendChild(box); const msg = t => { const m = document.getElementById('stMsg'); if (m) m.textContent = t; };
-    G.noWalk = true; try { go('title'); go('quick'); go('qsport:mma'); go('qgo'); } catch (e) {}
+    window.__rcSTrun = true; G.noWalk = true; try { go('title'); go('quick'); go('qsport:mma'); go('qgo'); } catch (e) {}
     let waited = 0;
     const ready = () => { if (G.phase !== 'fight' && waited < 200) { waited++; setTimeout(ready, 100); return; } run(); };
     const med = a => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; }, p90 = a => { const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length * .9)]; };
@@ -19610,7 +19610,7 @@ function start0() {
     };
     const finish = () => {
       let logic = 0; try { const t0 = performance.now(); for (let i = 0; i < 300; i++) update(1 / 60); logic = (performance.now() - t0) / 300; } catch (e) {}
-      window.__rcST = false; G.auto = false;
+      window.__rcST = false; window.__rcSTrun = false; G.auto = false;
       let gpu = ''; try { const ex = gl.getExtension('WEBGL_debug_renderer_info'); gpu = String(gl.getParameter(ex ? ex.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''); } catch (e) {}
       const lv = (() => { try { return gfxLevel(); } catch (e) { return '?'; } })();
       const rows = out.map(([nm, r]) => r.err ? `<tr><td>${nm}</td><td colspan="3">error: ${r.err}</td></tr>` : `<tr><td>${nm}</td><td>${r.med.toFixed(1)} ms</td><td>${r.p90.toFixed(1)} ms</td><td>${r.dc}</td></tr>`).join('');
