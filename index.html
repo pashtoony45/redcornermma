@@ -19599,16 +19599,21 @@ function start0() {
       ['Half resolution', () => { tests.k0 = RS.k; RS.k = .5; resize(); }, () => { RS.k = tests.k0; resize(); }],
     ];
     const out = []; let ti = 0;
+    const live = done => { window.__rcST = false; G.auto = true; G.freeze = false; PERF.on = true; PERF.reset(); const F = []; let lt = 0, pu = 0, pr = 0, po = 0; const t0 = performance.now();
+      const tick = t => { const u = PERF.upd - pu, r = PERF.ren - pr, o = PERF.ovl - po; pu = PERF.upd; pr = PERF.ren; po = PERF.ovl;
+        if (lt) { let sp = false; try { sp = !!(window.speechSynthesis && speechSynthesis.speaking); } catch (e) {} F.push({ d: t - lt, u, r, o, sp, vx: !!VXC.on, ph: G.phase }); } lt = t;
+        if (t - t0 < 15000) requestAnimationFrame(tick); else { PERF.on = false; done(F); } };
+      requestAnimationFrame(tick); };
     const run = () => {
       window.__rcST = true; G.auto = true; G.freeze = false; G.paused = false;
       const step = () => {
-        if (ti >= tests.length) { finish(); return; }
+        if (ti >= tests.length) { msg('Testing: a live fight (15 seconds)'); live(finish); return; }
         const [nm, on, off] = tests[ti]; msg('Testing: ' + nm + ' (' + (ti + 1) + ' of ' + tests.length + ')');
         setTimeout(() => { try { on(); timeFrames(15); const r = timeFrames(45); out.push([nm, r]); } catch (e) { out.push([nm, { err: String(e && e.message || e) }]); } try { off(); } catch (e) {} ti++; setTimeout(step, 60); }, 60);
       };
       step();
     };
-    const finish = () => {
+    const finish = (F) => {
       let logic = 0; try { const t0 = performance.now(); for (let i = 0; i < 300; i++) update(1 / 60); logic = (performance.now() - t0) / 300; } catch (e) {}
       window.__rcST = false; window.__rcSTrun = false; G.auto = false;
       let gpu = ''; try { const ex = gl.getExtension('WEBGL_debug_renderer_info'); gpu = String(gl.getParameter(ex ? ex.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''); } catch (e) {}
@@ -19618,6 +19623,16 @@ function start0() {
       showSheet(`<div data-noi18n="1"><p class="eyebrow">Speed test · send this screenshot</p>
         <table style="width:100%;border-collapse:collapse;font:14px/1.5 system-ui,sans-serif;text-align:left"><tr style="color:#abaed2"><th>Frame</th><th>Typical</th><th>Slowest 10%</th><th>Draws</th></tr>${rows}
         <tr><td>Game logic only</td><td colspan="3">${logic.toFixed(2)} ms</td></tr></table>
+        ${F && F.length ? (() => { const iv = F.map(x => x.d), m = med(iv), S = F.filter(x => x.d > 20), n = S.length || 1, avg = (A, k) => A.reduce((a, x) => a + x[k], 0) / (A.length || 1);
+          const pc = k => Math.round(100 * S.filter(x => x[k]).length / n), A = F.filter(x => x.sp).length, ph = {}; S.forEach(x => ph[x.ph] = (ph[x.ph] || 0) + 1);
+          return `<p class="eyebrow" style="margin-top:12px">Live fight · 15 seconds</p><table style="width:100%;border-collapse:collapse;font:14px/1.5 system-ui,sans-serif;text-align:left">
+          <tr><td>Real frame rate</td><td>${Math.round(1000 / m)} fps · longest frame ${Math.max(...iv).toFixed(0)} ms</td></tr>
+          <tr><td>Slow frames (over 20 ms)</td><td>${S.length} of ${iv.length}</td></tr>
+          <tr><td>All frames: logic / 3D / 2D</td><td>${avg(F, 'u').toFixed(1)} / ${avg(F, 'r').toFixed(1)} / ${avg(F, 'o').toFixed(1)} ms</td></tr>
+          <tr><td>Slow frames: logic / 3D / 2D</td><td>${avg(S, 'u').toFixed(1)} / ${avg(S, 'r').toFixed(1)} / ${avg(S, 'o').toFixed(1)} ms</td></tr>
+          <tr><td>Slow while voice talking</td><td>${pc('sp')}% (voice on ${Math.round(100 * A / F.length)}% of the time)</td></tr>
+          <tr><td>Slow while sounds loading</td><td>${pc('vx')}%</td></tr>
+          <tr><td>Slow frames by moment</td><td>${Object.entries(ph).map(([k, v]) => k + ' ' + v).join(', ') || '-'}</td></tr></table>`; })() : ''}
         <p style="font:13px/1.5 system-ui,sans-serif;color:#abaed2;margin-top:10px">Graphics: ${lv} · picture ${glc.width}×${glc.height} (${Math.round(RS.k * 100)}%) · screen ${cw}×${ch} · ${gpu || 'unknown chip'} · ${navigator.hardwareConcurrency || '?'} cores · ${navigator.userAgent.replace(/^.*?\(|\).*$/g, '').slice(0, 60)}</p>
         <p style="font:13px/1.5 system-ui,sans-serif;color:#abaed2">16.7 ms or less = 60 fps. Over 16.7 ms = drops to 30.</p>
         <button class="go" type="button" data-go="title">Done</button></div>`, 'sheet--hub');
