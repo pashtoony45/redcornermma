@@ -13712,7 +13712,7 @@ void main(){
 }`;
 /* Graphics quality: High (full post-processing, sharp on retina screens, sharper shadows), Medium (post-processing at a
    lower resolution), Low (no post-processing). On Auto the game steps down by itself if the frame rate drops. */
-const GFX = { cinematic: { post: 1, dpr: 2, bloom: 1, dust: 1, shadow: 4096, name: 'Cinematic', poly: 2.5, ao: 1, aoHQ: 1, dof: 1, streak: 1 }, ultra: { post: 1, dpr: 2, bloom: 1, dust: 1, shadow: 2048, name: 'Ultra', poly: 2, ao: 1, dof: 1, streak: 1 }, high: { post: 1, dpr: 1.5, bloom: 1, dust: 1, shadow: 2048, name: 'High', poly: 1.5, ao: 1, dof: 1, streak: 1 }, medium: { post: 1, dpr: 1.25, bloom: 1, dust: 0, shadow: 1024, name: 'Medium', poly: 1.2, dof: 1 }, low: { post: 0, dpr: 1, bloom: 0, dust: 0, shadow: 1024, name: 'Low', poly: 1 } };
+const GFX = { cinematic: { post: 1, dpr: 2, bloom: 1, dust: 1, shadow: 4096, name: 'Cinematic', poly: 2.5, ao: 1, aoHQ: 1, dof: 1, streak: 1 }, ultra: { post: 1, dpr: 2, bloom: 1, dust: 1, shadow: 2048, name: 'Ultra', poly: 2, ao: 1, dof: 1, streak: 1 }, high: { post: 1, dpr: 1.5, bloom: 1, dust: 1, shadow: 2048, name: 'High', poly: 1.5, ao: 1, dof: 1, streak: 1 }, medium: { post: 1, dpr: 1.25, bloom: 1, dust: 0, shadow: 1024, name: 'Medium', poly: 1.2, dof: 1 }, low: { post: 1, dpr: 1, bloom: 0, dust: 0, shadow: 1024, name: 'Low', poly: 1 } };
 const GFX_ORDER = ['ultra', 'high', 'medium', 'low'];
 let gfxAuto = 'high';
 const gfxLevel = () => (G.gfx && G.gfx !== 'auto' && GFX[G.gfx]) ? G.gfx : gfxAuto;
