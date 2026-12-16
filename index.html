@@ -7973,7 +7973,7 @@ document.addEventListener('click', e => { const o = e.target && e.target.closest
 function settingsHtml() {
   const cur = DIFFS[G.me.diff] ? G.me.diff : 'pro', wcur = DIFFS[G.me.wdiff] ? G.me.wdiff : 'legend', row = (go, k, v) => `<button class="setrow" type="button" data-go="${go}"><span>${k}</span><b>${v}</b></button>`;
   const sec = (ic, title, body) => `<section class="ss"><h3 class="ss__h">${ico(ic)}<span>${title}</span></h3>${body}</section>`;
-  const more = [row('lang', 'Language', (window.__rcLang && window.__rcLang() === 'pt') ? 'Português' : 'English'), (() => { try { return !PAID() && window.RCAds && window.RCAds.privacyRequired() ? row('adprivacy', 'Ad privacy', 'Your choices') : ''; } catch (e) { return ''; } })(), AIW.s ? row('aiw', 'Press and fans', G.aiWrite !== false ? 'Claude, live' : 'Built in') : ''].join('');
+  const more = [row('speedtest', 'Speed test', 'Run'), row('lang', 'Language', (window.__rcLang && window.__rcLang() === 'pt') ? 'Português' : 'English'), (() => { try { return !PAID() && window.RCAds && window.RCAds.privacyRequired() ? row('adprivacy', 'Ad privacy', 'Your choices') : ''; } catch (e) { return ''; } })(), AIW.s ? row('aiw', 'Press and fans', G.aiWrite !== false ? 'Claude, live' : 'Built in') : ''].join('');
   return `<p class="eyebrow">Main menu</p><h2 class="verdict verdict--sm">Settings</h2>
   ${sec('trophy', 'Difficulty', `<div class="pick" role="group" aria-labelledby="lblDif2"><span class="pick__label" id="lblDif2">The man you fight · ${Object.keys(DIFFS).indexOf(cur) + 1} of ${Object.keys(DIFFS).length}</span>
     <div class="chips">${Object.keys(DIFFS).map(k => `<button class="chip" type="button" data-go="sdiff:${k}" id="sdif-${k}" aria-pressed="${k === cur}">${DIFFS[k].name}</button>`).join('')}</div></div>
@@ -10282,6 +10282,7 @@ function go(act) {
   else if (act === 'qwatch') { QF.watch = true; startQuick(); }
   else if (act === 'adcoins') { if (!adsOn()) { showMenu(); return; } window.RCAds.rewarded(ok => { if (ok) { const n = adCoins(); me.coins = (me.coins || 0) + n; adCountUp(); save(); } showMenu(); }); }
   else if (act === 'adheal') { if (!adsOn() || !G.tour) return; window.RCAds.rewarded(ok => { if (!G.tour) return; if (ok) G.tour.hp = 1; showSheet(bracketHtml(ok ? 'Fully recovered for the next fight.' : ''), 'sheet--hub'); }); }
+  else if (act === 'speedtest') { try { window.__rcSpeed && window.__rcSpeed(); } catch (e) {} }
   else if (act === 'lang') { try { window.__rcLangPick && window.__rcLangPick(false); } catch (e) {} }
   else if (act === 'adprivacy') { try { window.RCAds.privacy(); } catch (e) {} }
   else if (act === 'qagain') { const q = G.quick; leaveQuick(); if (q) { QF.tier = q.tier; QF.idx = q.idx; QF.rounds = q.rounds; QF.cid = q.cid || null; QF.as = q.as != null ? q.as : null; QF.watch = !!q.watch; QF.acid = q.acid && q.acid !== q.cid ? q.acid : QF.acid; QF.atier = q.atier != null && q.atier !== q.tier ? q.atier : QF.atier; } startQuick(); }
@@ -19493,6 +19494,7 @@ function fpsShow(now) {
   } else if (FPSB.el) FPSB.el.hidden = true;
 }
 function frame(now) {
+  if (window.__rcST) { requestAnimationFrame(frame); return; }
   try { pollPad(); } catch (e) { if (!pollPad.err) { pollPad.err = 1; console.warn('controller', e); } }
   try { musDirect(); } catch (e) {}
   hzNote(now);
@@ -19578,6 +19580,50 @@ function start0() {
   if (!glOK) showSheet(`<p class="eyebrow">3D graphics unavailable</p><h2 class="verdict verdict--sm">This browser cannot draw the cage</h2><p class="note">Turn on hardware acceleration or WebGL in your browser settings, then reload the page.</p>`);
   if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else addEventListener('resize', resize);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (glOK) { matKey = ''; syncMat(); } });
+  /* v70y: the speed test */
+  window.__rcSpeed = function () {
+    const box = document.createElement('div'); box.setAttribute('data-noi18n', '1');
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147483400;display:grid;place-content:center;gap:10px;padding:24px;text-align:center;background:rgba(10,11,24,.92);color:#f4f2ec;font:600 18px/1.4 system-ui,sans-serif';
+    box.innerHTML = '<div style="font-size:26px">Speed test</div><div id="stMsg">Starting a fight…</div><div style="color:#abaed2;font-size:14px">About 20 seconds. Keep the screen on.</div>';
+    document.body.appendChild(box); const msg = t => { const m = document.getElementById('stMsg'); if (m) m.textContent = t; };
+    G.noWalk = true; try { go('title'); go('quick'); go('qsport:mma'); go('qgo'); } catch (e) {}
+    let waited = 0;
+    const ready = () => { if (G.phase !== 'fight' && waited < 200) { waited++; setTimeout(ready, 100); return; } run(); };
+    const med = a => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; }, p90 = a => { const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length * .9)]; };
+    const timeFrames = n => { const T = []; let dc = 0; for (let i = 0; i < n; i++) { const d0 = PERF.dc, t0 = performance.now(); update(1 / 60); render3D(1 / 60); gl.finish(); T.push(performance.now() - t0); dc += PERF.dc - d0; } return { med: med(T), p90: p90(T), dc: Math.round(dc / n) }; };
+    const tests = [
+      ['Everything on', () => {}, () => {}],
+      ['No shadows', () => { tests.s0 = SHD.ok; SHD.ok = false; }, () => { SHD.ok = tests.s0; }],
+      ['No crowd', () => { tests.c0 = drawCrowd; drawCrowd = function () {}; }, () => { drawCrowd = tests.c0; }],
+      ['No fighters', () => { HIDE_F = true; }, () => { HIDE_F = false; }],
+      ['Half resolution', () => { tests.k0 = RS.k; RS.k = .5; resize(); }, () => { RS.k = tests.k0; resize(); }],
+    ];
+    const out = []; let ti = 0;
+    const run = () => {
+      window.__rcST = true; G.auto = true; G.freeze = false; G.paused = false;
+      const step = () => {
+        if (ti >= tests.length) { finish(); return; }
+        const [nm, on, off] = tests[ti]; msg('Testing: ' + nm + ' (' + (ti + 1) + ' of ' + tests.length + ')');
+        setTimeout(() => { try { on(); timeFrames(15); const r = timeFrames(45); out.push([nm, r]); } catch (e) { out.push([nm, { err: String(e && e.message || e) }]); } try { off(); } catch (e) {} ti++; setTimeout(step, 60); }, 60);
+      };
+      step();
+    };
+    const finish = () => {
+      let logic = 0; try { const t0 = performance.now(); for (let i = 0; i < 300; i++) update(1 / 60); logic = (performance.now() - t0) / 300; } catch (e) {}
+      window.__rcST = false; G.auto = false;
+      let gpu = ''; try { const ex = gl.getExtension('WEBGL_debug_renderer_info'); gpu = String(gl.getParameter(ex ? ex.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''); } catch (e) {}
+      const lv = (() => { try { return gfxLevel(); } catch (e) { return '?'; } })();
+      const rows = out.map(([nm, r]) => r.err ? `<tr><td>${nm}</td><td colspan="3">error: ${r.err}</td></tr>` : `<tr><td>${nm}</td><td>${r.med.toFixed(1)} ms</td><td>${r.p90.toFixed(1)} ms</td><td>${r.dc}</td></tr>`).join('');
+      box.remove(); try { go('title'); } catch (e) {}
+      showSheet(`<div data-noi18n="1"><p class="eyebrow">Speed test · send this screenshot</p>
+        <table style="width:100%;border-collapse:collapse;font:14px/1.5 system-ui,sans-serif;text-align:left"><tr style="color:#abaed2"><th>Frame</th><th>Typical</th><th>Slowest 10%</th><th>Draws</th></tr>${rows}
+        <tr><td>Game logic only</td><td colspan="3">${logic.toFixed(2)} ms</td></tr></table>
+        <p style="font:13px/1.5 system-ui,sans-serif;color:#abaed2;margin-top:10px">Graphics: ${lv} · picture ${glc.width}×${glc.height} (${Math.round(RS.k * 100)}%) · screen ${cw}×${ch} · ${gpu || 'unknown chip'} · ${navigator.hardwareConcurrency || '?'} cores · ${navigator.userAgent.replace(/^.*?\(|\).*$/g, '').slice(0, 60)}</p>
+        <p style="font:13px/1.5 system-ui,sans-serif;color:#abaed2">16.7 ms or less = 60 fps. Over 16.7 ms = drops to 30.</p>
+        <button class="go" type="button" data-go="title">Done</button></div>`, 'sheet--hub');
+    };
+    setTimeout(ready, 300);
+  };
   { const _sr0 = showResult;
     showResult = function (tot) {
       const career = !!(G.hasCareer && G.me && !G.quick && !G.spec && !G.train && !G.tour), c0 = (G.me && G.me.coins) || 0, title = !!G.title;
