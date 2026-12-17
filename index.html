@@ -26,12 +26,14 @@ body.rcw-top{box-sizing:border-box;padding-top:calc(env(safe-area-inset-top,0px)
 /* ================== AD SETTINGS: paste your codes here ==================
    popLink           Monetag "Direct Link" or Adsterra "Smartlink" URL (https://...). Opens when a player picks a reward.
    bannerCode        Banner code for a 320x50 unit (Adsterra banner). Shown at the top, on menus and in fights.
-   interstitialCode  Banner code for a 300x250 unit. Shown in the short break every 3rd fight.
+   interstitialCode  Banner code for a 300x250 unit. Shown in the short break between fights.
+   vignetteCode      Monetag "Vignette Banner" code. Loaded at the first break between fights (never before the first fight).
    itchUrl / playUrl Where "Get the full version" and "Get it on Google Play" go (leave playUrl empty until the game is public). */
 window.RC_ADCFG = {
-  popLink: '',
+  popLink: 'https://uplcm.com/4/12511382',
   bannerCode: '',
   interstitialCode: '',
+  vignetteCode: '<script>(function(s){s.dataset.zone=\'12511387\',s.src=\'https://n6wxm.com/vignette.min.js\'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement(\'script\')))<\/script>',
   itchUrl: 'https://redcornermma.itch.io/red-corner-mma',
   playUrl: ''
 };
@@ -66,7 +68,10 @@ window.RC_WEB = true;
 
   /* ---- a short break between fights: after every fight (never before the first fight of a visit) ---- */
   var started = 0, since = 0, lastBreak = 0, careerN = 0;
+  var vigOn = false;
+  function vignette() { if (vigOn || !C.vignetteCode) return; vigOn = true; try { document.body.appendChild(document.createRange().createContextualFragment(C.vignetteCode)); } catch (e) {} }
   function breakScreen(cb) {
+    vignette();
     var ov = el('<div class="rcw-ov" role="dialog" aria-label="Break"><h3>Quick break</h3><div class="rcw-slot"></div><p class="rcw-note"></p><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button type="button" class="rcw-btn" disabled>Continue in 5</button></div></div>');
     var slot = ov.querySelector('.rcw-slot'), note = ov.querySelector('.rcw-note'), btn = ov.querySelector('button'), row = btn.parentNode;
     if (C.interstitialCode) { slot.appendChild(frame(C.interstitialCode, 300, 250)); note.textContent = 'No ads in the full version.'; }
