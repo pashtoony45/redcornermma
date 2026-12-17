@@ -5524,6 +5524,7 @@ function discPads(m) {
 
 /* ---------- Fight flow ---------- */
 function newFight() {
+  try { if (window.__rcPreFight && G.hasCareer && G.me && !G.me.retired && !G.quick && !G.spec && !G.train && !G.tour) { save(); window.__rcPreFight(localStorage.getItem('red-corner-mma-6')); } } catch (e) {}
   G.sab = !!(G.fightOffer && G.fightOffer.kind === 'quick' && QF.sab && !QF.sport && !G.train);
   G.disc = G.quick && (G.quick.pre || G.quick.sport) || null;
   G.gp = GRAPS[G.disc] ? { A: 0, B: 0 } : null; G.count = null; G.kdRd = null; try { const gm = document.getElementById('game'); if (gm) { if (G.disc) gm.dataset.disc = G.disc; else delete gm.dataset.disc; } } catch (e) {}
