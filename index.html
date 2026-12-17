@@ -5524,7 +5524,7 @@ function discPads(m) {
 
 /* ---------- Fight flow ---------- */
 function newFight() {
-  try { if (window.__rcPreFight && G.hasCareer && G.me && !G.me.retired && !G.quick && !G.spec && !G.train && !G.tour) { save(); window.__rcPreFight(localStorage.getItem('red-corner-mma-6')); } } catch (e) {}
+  try { if (window.__rcPreFight && G.hasCareer && G.me && !G.me.retired) { save(); window.__rcPreFight(localStorage.getItem('red-corner-mma-6')); } } catch (e) {}
   G.sab = !!(G.fightOffer && G.fightOffer.kind === 'quick' && QF.sab && !QF.sport && !G.train);
   G.disc = G.quick && (G.quick.pre || G.quick.sport) || null;
   G.gp = GRAPS[G.disc] ? { A: 0, B: 0 } : null; G.count = null; G.kdRd = null; try { const gm = document.getElementById('game'); if (gm) { if (G.disc) gm.dataset.disc = G.disc; else delete gm.dataset.disc; } } catch (e) {}
@@ -19645,8 +19645,8 @@ function start0() {
   };
   { const _sr0 = showResult;
     showResult = function (tot) {
-      const career = !!(G.hasCareer && G.me && !G.quick && !G.spec && !G.train && !G.tour), c0 = (G.me && G.me.coins) || 0, title = !!G.title;
-      const r = _sr0.apply(this, arguments);
+      const rt = () => { const q = G.rec || {}; return (q.w | 0) + (q.l | 0) + (q.d | 0) + (q.nc | 0); }, n0 = rt(), c0 = (G.me && G.me.coins) || 0, title = !!G.title;
+      const r = _sr0.apply(this, arguments); const career = !!(G.hasCareer && G.me && rt() !== n0);
       try { if (career && window.__rcAfterResult) window.__rcAfterResult({ won: G.winner === G.A, draw: !G.winner, title, earned: Math.max(0, ((G.me && G.me.coins) || 0) - c0), retired: !!G.me.retired }); } catch (e) {}
       return r;
     };
