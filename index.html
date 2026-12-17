@@ -52,7 +52,7 @@ window.RC_WEB = true;
   function use(k) { var o = caps(); o[k] = (o[k] | 0) + 1; try { localStorage.setItem('rcw-caps', JSON.stringify(o)); } catch (e) {} }
   function el(h) { var d = document.createElement('div'); d.innerHTML = h; return d.firstElementChild; }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function frame(code, w, h) { var f = document.createElement('iframe'); f.setAttribute('scrolling', 'no'); f.width = w; f.height = h; f.srcdoc = '<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}</style></head><body>' + code + '</body></html>'; return f; }
+  function frame(code, w, h) { var f = document.createElement('iframe'); f.setAttribute('scrolling', 'no'); f.width = w; f.height = h; f.style.cssText = 'border:0;display:block;margin:0 auto;background:#0d0f1f;color-scheme:dark'; f.srcdoc = '<!doctype html><html><head><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="dark"><style>html,body{margin:0;padding:0;background:#0d0f1f;overflow:hidden}</style></head><body>' + code + '</body></html>'; return f; }
   function toast(t) { var o = document.getElementById('rcwToast'); if (o) o.remove(); o = el('<div id="rcwToast" role="status">' + esc(t) + '</div>'); document.body.appendChild(o); setTimeout(function () { o.remove(); }, 2600); }
   function R() { return window.__rc || null; }
   function fighting() { var g = document.getElementById('game'); return !!(g && g.classList.contains('is-fighting')); }
