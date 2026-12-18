@@ -30,10 +30,10 @@ body.rcw-top{box-sizing:border-box;padding-top:calc(env(safe-area-inset-top,0px)
    vignetteCode      Monetag "Vignette Banner" code. Loaded at the first break between fights (never before the first fight).
    itchUrl / playUrl Where "Get the full version" and "Get it on Google Play" go (leave playUrl empty until the game is public). */
 window.RC_ADCFG = {
-  popLink: 'https://uplcm.com/4/12511382',
+  popLink: 'https://asiafilm.org/4/2196e4f938f4206ac4f7827042c5215f',
   bannerCode: "<script>atOptions={'key':'a8bfec20761c9604aa1a2462b604d2df','format':'iframe','height':50,'width':320,'params':{}};<\/script><script data-cfasync=\"false\" src=\"https://bauval.org/22/a8bfec20761c9604aa1a2462b604d2df\"><\/script>",
   interstitialCode: "<script>atOptions={'key':'304dabe3949c41c2a7d3637caf0c16cb','format':'iframe','height':250,'width':300,'params':{}};<\/script><script data-cfasync=\"false\" src=\"https://bauval.org/22/304dabe3949c41c2a7d3637caf0c16cb\"><\/script>",
-  vignetteCode: '<script>(function(s){s.dataset.zone=\'12511387\',s.src=\'https://n6wxm.com/vignette.min.js\'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement(\'script\')))<\/script>',
+  vignetteCode: '<script data-cfasync="false" src="https://bauval.org/14/cd9d55f69f89c040b1871a78edce2978"><\/script>',
   itchUrl: 'https://redcornermma.itch.io/red-corner-mma',
   playUrl: ''
 };
@@ -14035,7 +14035,7 @@ function autoStart() {
     let gpu = ''; try { const ex = gl.getExtension('WEBGL_debug_renderer_info'); gpu = String(gl.getParameter(ex ? ex.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''); } catch (e) {}
     const vweak = /Mali-(4\d\d|T[67]\d\d|G31)\b|Adreno \(TM\) (3\d\d|50[4-8])\b|PowerVR SGX|GE8[0-3]\d\d/i.test(gpu);
     const wgpu = vweak || /Mali-(T8\d\d|G51|G52|G57)\b|Adreno \(TM\) (51\d|60[5-9]|61\d)\b|PowerVR/i.test(gpu);
-    i = vweak ? 6 : weak || wgpu ? 5 : mob ? 3 : 1;
+    i = vweak ? 5 : weak || wgpu ? 3 : mob ? 1 : 0;
     if (false) { AUTO.c30 = true; try { localStorage.setItem('red-corner-auto30', '1'); } catch (e) {} } }
   autoSet(i);
 }
@@ -19575,7 +19575,7 @@ function start() {
 function start0() {
   if (started) return; started = true;
   setTimeout(function vxEarly() { try { if (['fight', 'intro', 'walk', 'ko', 'replay'].includes(G.phase)) { setTimeout(vxEarly, 4000); return; } voxPrep(); } catch (e) {} }, 3500);
-  const returning = load(); try { if ((!G.gfx || G.gfx === 'auto') && localStorage.getItem('red-corner-low70v') !== '1') G.gfx = 'low'; localStorage.setItem('red-corner-low70v', '1'); } catch (e) {} paintMute(); paintView();
+  const returning = load(); try { if (localStorage.getItem('red-corner-auto70ze') !== '1') { if (!G.gfx || G.gfx === 'low' || G.gfx === 'auto') { G.gfx = 'auto'; localStorage.removeItem('red-corner-autolad'); } localStorage.setItem('red-corner-auto70ze', '1'); localStorage.setItem('red-corner-low70v', '1'); } else if (!G.gfx) G.gfx = 'auto'; } catch (e) { if (!G.gfx) G.gfx = 'auto'; } paintMute(); paintView();
   resize();
   glOK = initGL();
   if (!returning) { resetCareer(); G.made = false; }
